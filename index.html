@@ -1,0 +1,93 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Flip</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><meta name="theme-color" content="#8fd3ff">
+<style>
+@font-face{font-family:Pix;src:url(pix.woff2) format('woff2');font-display:swap;unicode-range:U+0020-002F,U+003A-00FF}
+:root{--ink:#3b2150;--cream:#fff6e3;--pink:#ff7aa8;--yellow:#ffd34e;--mint:#7ee0a1}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:17px/1.45 system-ui,sans-serif;background:linear-gradient(#8fd3ff,#d9f3ff 60%,#fde7f1) fixed;color:var(--ink);min-height:100vh}
+main{max-width:430px;margin:auto;padding:max(14px,env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))}
+h1,h2,button,.pix{font-family:Pix,monospace;font-weight:500}
+h1{font-size:34px;margin:0;color:#fff;text-shadow:3px 3px 0 var(--ink)}h2{margin:0 0 6px;font-size:24px}
+button{font-size:19px;color:var(--ink);background:var(--cream);border:0;padding:12px 14px;cursor:pointer;width:100%;margin:8px 0;
+ box-shadow:-4px 0 var(--ink),4px 0 var(--ink),0 -4px var(--ink),0 4px var(--ink),0 9px var(--ink)}
+button:active{transform:translateY(4px);box-shadow:-4px 0 var(--ink),4px 0 var(--ink),0 -4px var(--ink),0 4px var(--ink),0 5px var(--ink)}
+.y{background:var(--yellow)}.g{background:var(--mint)}.p{background:var(--pink)}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.chip{background:var(--cream);border:3px solid var(--ink);padding:4px 10px}
+.row{display:flex;gap:16px;padding:0 4px}
+#map{position:relative;margin-top:22px}
+#map svg.road{position:absolute;inset:0;pointer-events:none}
+.node{position:absolute;width:150px;margin-left:-75px;text-align:center}
+.node button{width:66px;height:62px;margin:0 auto 14px;padding:0;display:flex;align-items:center;justify-content:center}
+.node .stars{font-size:15px;line-height:1;letter-spacing:2px;color:#fff;text-shadow:2px 2px 0 var(--ink)}
+.node .stars b{color:var(--yellow);font-weight:400}
+.node span{display:inline-block;font-size:13px;line-height:1.15;background:var(--cream);border:2px solid var(--ink);padding:2px 6px}
+.veil{position:fixed;inset:0;background:#3b215099;display:flex;align-items:center;justify-content:center;padding:28px;z-index:5}
+.pop{background:var(--cream);border:4px solid var(--ink);box-shadow:8px 8px 0 var(--ink);padding:22px 20px;width:100%;max-width:340px;text-align:center;animation:in .25s steps(5)}
+@keyframes in{from{transform:scale(.6);opacity:0}}
+#bar{height:18px;border:4px solid var(--ink);background:var(--cream);margin:10px 0 22px}
+#bar i{display:block;height:100%;background:repeating-linear-gradient(90deg,var(--mint) 0 10px,#59c983 10px 14px)}
+#card{background:var(--cream);border:4px solid var(--ink);box-shadow:8px 8px 0 var(--ink);min-height:48vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:26px 22px;margin:0 6px 26px;font-size:22px;touch-action:pan-y;user-select:none;cursor:pointer}
+#card small{position:static;font:15px Pix,monospace;opacity:.6;margin-bottom:14px}
+#card.back{background:#fff0b8}
+.turn{animation:turn .22s steps(5)}@keyframes turn{from{transform:scaleX(.1)}}
+.hint{text-align:center;font-size:13px;opacity:.7;margin:12px 0}
+</style><main id="app"></main><script src="cards.js"></script><script>
+const CARDS=Object.entries(RAW).flatMap(([d,t])=>t.split('\n').map(l=>{const[q,a]=l.split('|');return{d,q,a,id:d+':'+q}}));
+let S={};try{S=JSON.parse(localStorage.flip||'{}')}catch(e){}
+const save=()=>{try{localStorage.flip=JSON.stringify(S)}catch(e){}};
+const day=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
+const app=document.getElementById('app');let timer;
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const h=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+const btn=(t,f,c='')=>h('button',{textContent:t,onclick:f,className:c});
+// swap these 8x8 sprites for your own art any time
+const SPR={
+ star:'...XX......XX...XXXXXXXX.XXXXXX...XXXX...XXXXXX..XX..XX.X......X',
+ heart:'.XX..XX.XXXXXXXXXXXXXXXXXXXXXXXX.XXXXXX...XXXX.....XX...........',
+ flower:'...XX....XXXXXX..XX..XX.XXX..XXX.XXXXXX....XX...XX.XX.XX.XXXXXX.',
+ gem:'...XX.....XXXX...XXXXXX.XXXXXXXXXXXXXXXX.XXXXXX...XXXX.....XX...'};
+const sprite=(n,c,s=32)=>{let r='';[...SPR[n]].forEach((v,i)=>{if(v==='X')r+=`<rect x="${i%8}" y="${i/8|0}" width="1" height="1"/>`});
+ return `<svg width="${s}" height="${s}" viewBox="0 0 8 8" shape-rendering="crispEdges" fill="${c}">${r}</svg>`};
+const due=()=>shuffle(CARDS.filter(c=>S[c.id]&&S[c.id].due<=day()));
+function mix(list){const g={};list.forEach(c=>(g[c.d]=g[c.d]||[]).push(c));const q=Object.values(g),out=[];while(q.some(x=>x.length))q.forEach(x=>{if(x.length)out.push(x.shift())});return out}
+const fresh=()=>{const used=Object.values(S).filter(s=>s.first===day()).length;return mix(CARDS.filter(c=>!S[c.id]&&!c.d.startsWith('Bonus'))).slice(0,Math.max(0,25-used))};
+const known=l=>l.filter(c=>S[c.id]&&S[c.id].box>=2).length;
+function popup(...kids){const v=h('div',{className:'veil'},h('div',{className:'pop'},...kids));v.onclick=e=>{if(e.target===v)v.remove()};app.append(v);return v}
+function home(){clearInterval(timer);scrollTo(0,0);
+ const d=due(),n=fresh(),names=Object.keys(RAW);
+ app.replaceChildren(h('div',{className:'top'},h('h1',{textContent:'Flip'}),h('div',{className:'chip pix',textContent:`${known(CARDS)}/${CARDS.length} learnt`})),
+  btn(`Today's quest: ${d.length} review + ${n.length} new`,()=>study(d.concat(n)),'y'),
+  btn('Boss round: explain 5',five,'p'));
+ const map=h('div',{id:'map'}),W=Math.min(innerWidth,430)-32,X=[.5,.76,.5,.24],STEP=128;
+ map.style.height=names.length*STEP+20+'px';
+ const pt=i=>[W*X[i%4],i*STEP+32];
+ const path=names.map((_,i)=>{const[x,y]=pt(i);if(!i)return`M${x} ${y}`;const[a,b]=pt(i-1);return`C${a} ${b+64} ${x} ${y-64} ${x} ${y}`}).join('');
+ map.innerHTML=`<svg class="road" width="${W}" height="${names.length*STEP}"><path d="${path}" fill="none" stroke="#3b2150" stroke-width="22"/><path d="${path}" fill="none" stroke="#fff6e3" stroke-width="14"/><path d="${path}" fill="none" stroke="#ff7aa8" stroke-width="4" stroke-dasharray="8 10"/></svg>`;
+ names.forEach((k,i)=>{const l=CARDS.filter(c=>c.d===k),f=known(l)/l.length,st=f>=.9?3:f>=.5?2:f>=.2?1:0,[x,y]=pt(i);
+  const b=btn('',()=>popup(h('h2',{textContent:k}),h('p',{textContent:`${known(l)} of ${l.length} learnt`}),btn('Play',()=>study(shuffle(l.slice())),'g'),btn('Close',home)),['p','y','g',''][i%4]);
+  b.innerHTML=sprite(['star','heart','flower','gem'][i%4],i%4===0?'#fff6e3':'#3b2150');b.setAttribute('aria-label',k);
+  const stars=h('div',{className:'stars'});stars.innerHTML='<b>'+'★'.repeat(st)+'</b>'+'★'.repeat(3-st);
+  const node=h('div',{className:'node'},b,h('span',{className:'pix',textContent:k}),stars);node.style.left=x+'px';node.style.top=y-31+'px';map.append(node)});
+ app.append(map)}
+function study(q){const total=q.length;let done=0;scrollTo(0,0);
+ (function step(){
+  if(!q.length){home();popup(h('h2',{textContent:total?'Level clear!':'All caught up!'}),h('p',{textContent:total?`${total} cards done.`:'Nothing due here. Go rest.'}),btn('Back to map',home,'y'));return}
+  const c=q[0];let flipped=false,x0=null;
+  const card=h('div',{id:'card'});
+  const paint=()=>{card.replaceChildren(h('small',{textContent:flipped?'answer':c.d}),h('div',{textContent:flipped?c.a:c.q}));card.className=(flipped?'back':'')};
+  const flip=()=>{flipped=!flipped;paint();void card.offsetWidth;card.classList.add('turn')};
+  const mark=ok=>{const s=S[c.id]||{box:0,first:day()};s.box=ok?Math.min(s.box+1,4):0;s.due=day()+[0,1,2,4,7][s.box];S[c.id]=s;save();q.shift();if(ok)done++;else q.splice(Math.min(4,q.length),0,c);step()};
+  card.onpointerdown=e=>x0=e.clientX;card.onpointerup=e=>{if(x0===null)return;const dx=e.clientX-x0;x0=null;if(Math.abs(dx)>70)mark(dx>0);else flip()};
+  const bar=h('div',{id:'bar'},h('i'));bar.firstChild.style.width=100*done/total+'%';
+  paint();app.replaceChildren(h('div',{className:'top'},h('div',{className:'chip pix',textContent:`${q.length} left`})),bar,card,
+   h('div',{className:'row'},btn('nope 😭',()=>mark(false),'p'),btn('knew it',()=>mark(true),'g')),
+   h('div',{className:'hint',textContent:'tap to flip · swipe right if you knew it'}),btn('Map',home))})()}
+function five(){clearInterval(timer);const q=shuffle(CARDS.slice()).slice(0,5);let i=0;scrollTo(0,0);
+ (function show(){clearInterval(timer);if(i>=5){home();return}let t=60,open=false;const c=q[i],card=h('div',{id:'card'}),clock=h('div',{className:'chip pix',textContent:'60s'});
+  const paint=()=>card.replaceChildren(h('small',{textContent:open?'answer':c.d}),h('div',{textContent:open?c.a:c.q}));
+  card.onclick=()=>{open=!open;card.className=open?'back':'';paint()};paint();
+  timer=setInterval(()=>{clock.textContent=--t>0?t+'s':'time!';if(t<=0)clearInterval(timer)},1000);
+  app.replaceChildren(h('div',{className:'top'},h('div',{className:'chip pix',textContent:`boss ${i+1} of 5`}),clock),card,h('div',{className:'hint',textContent:'say it out loud, then tap to check'}),btn('Next',()=>{i++;show()},'y'),btn('Map',home))})()}
+home();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script></html>
