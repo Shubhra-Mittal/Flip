@@ -52,12 +52,13 @@ const sprite=(n,c,s=32)=>{let r='';[...SPR[n]].forEach((v,i)=>{if(v==='X')r+=`<r
 const due=()=>shuffle(CARDS.filter(c=>S[c.id]&&S[c.id].due<=day()));
 function mix(list){const g={};list.forEach(c=>(g[c.d]=g[c.d]||[]).push(c));const q=Object.values(g),out=[];while(q.some(x=>x.length))q.forEach(x=>{if(x.length)out.push(x.shift())});return out}
 const fresh=()=>{const used=Object.values(S).filter(s=>s.first===day()).length;return mix(CARDS.filter(c=>!S[c.id]&&!c.d.startsWith('Bonus'))).slice(0,Math.max(0,25-used))};
+const seen=l=>l.filter(c=>S[c.id]).length;
 const known=l=>l.filter(c=>S[c.id]&&S[c.id].box>=2).length;
 function popup(...kids){const v=h('div',{className:'veil'},h('div',{className:'pop'},...kids));v.onclick=e=>{if(e.target===v)v.remove()};app.append(v);return v}
 function home(){clearInterval(timer);scrollTo(0,0);
  const d=due(),n=fresh(),names=Object.keys(RAW);
- app.replaceChildren(h('div',{className:'top'},h('h1',{textContent:'Flip'}),h('div',{className:'chip pix',textContent:`${known(CARDS)}/${CARDS.length} learnt`})),
-  btn(`Today's quest: ${d.length} review + ${n.length} new`,()=>study(d.concat(n)),'y'),
+ app.replaceChildren(h('div',{className:'top'},h('h1',{textContent:'Flip'}),h('div',{className:'chip pix',textContent:`${seen(CARDS)}/${CARDS.length} seen · ${known(CARDS)} learnt`})),
+  btn(d.length+n.length?`Today's quest: ${d.length} review + ${n.length} new`:"Today's quest done! See you tomorrow",()=>study(d.concat(n)),d.length+n.length?'y':'g'),
   btn('Boss round: explain 5',five,'p'));
  const map=h('div',{id:'map'}),W=Math.min(innerWidth,430)-32,X=[.5,.76,.5,.24],STEP=128;
  map.style.height=names.length*STEP+20+'px';
@@ -65,10 +66,10 @@ function home(){clearInterval(timer);scrollTo(0,0);
  const path=names.map((_,i)=>{const[x,y]=pt(i);if(!i)return`M${x} ${y}`;const[a,b]=pt(i-1);return`C${a} ${b+64} ${x} ${y-64} ${x} ${y}`}).join('');
  map.innerHTML=`<svg class="road" width="${W}" height="${names.length*STEP}"><path d="${path}" fill="none" stroke="#3b2150" stroke-width="22"/><path d="${path}" fill="none" stroke="#fff6e3" stroke-width="14"/><path d="${path}" fill="none" stroke="#ff7aa8" stroke-width="4" stroke-dasharray="8 10"/></svg>`;
  names.forEach((k,i)=>{const l=CARDS.filter(c=>c.d===k),f=known(l)/l.length,st=f>=.9?3:f>=.5?2:f>=.2?1:0,[x,y]=pt(i);
-  const b=btn('',()=>popup(h('h2',{textContent:k}),h('p',{textContent:`${known(l)} of ${l.length} learnt`}),btn('Play',()=>study(shuffle(l.slice())),'g'),btn('Close',home)),['p','y','g',''][i%4]);
+  const b=btn('',()=>popup(h('h2',{textContent:k}),h('p',{textContent:`${seen(l)} of ${l.length} seen, ${known(l)} learnt. A card is learnt once you know it on two different days. Stars: 1 at 20% learnt, 2 at 50%, 3 at 90%.`}),btn('Play',()=>study(shuffle(l.slice())),'g'),btn('Close',home)),['p','y','g',''][i%4]);
   b.innerHTML=sprite(['star','heart','flower','gem'][i%4],i%4===0?'#fff6e3':'#3b2150');b.setAttribute('aria-label',k);
   const stars=h('div',{className:'stars'});stars.innerHTML='<b>'+'★'.repeat(st)+'</b>'+'★'.repeat(3-st);
-  const node=h('div',{className:'node'},b,h('span',{className:'pix',textContent:k}),stars);node.style.left=x+'px';node.style.top=y-31+'px';map.append(node)});
+  const node=h('div',{className:'node'},b,h('span',{className:'pix',textContent:`${k} ${seen(l)}/${l.length}`}),stars);node.style.left=x+'px';node.style.top=y-31+'px';map.append(node)});
  app.append(map)}
 function study(q){const total=q.length;let done=0;scrollTo(0,0);
  (function step(){
